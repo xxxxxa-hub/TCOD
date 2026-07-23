@@ -130,6 +130,17 @@ def test_teacher_evaluator_matches_table3_protocol(tmp_path):
     assert 'default=None' in source
     assert 'if args.seed is not None:' in source
 
+    output = tmp_path / "results.jsonl"
+    output.write_text(
+        json.dumps({"task_index": 0, "error": "temporary provider outage"})
+        + "\n"
+        + json.dumps({"task_index": 1, "success": True})
+        + "\n"
+    )
+    assert module.load_completed(output) == {
+        1: {"task_index": 1, "success": True}
+    }
+
 
 def test_all_paper_runs_use_250_updates():
     for environment in ("alfworld", "scienceworld", "webshop"):

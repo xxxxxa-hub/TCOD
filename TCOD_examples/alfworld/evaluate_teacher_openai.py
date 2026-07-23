@@ -91,7 +91,9 @@ def load_completed(path: Path) -> Dict[int, Dict[str, Any]]:
             except json.JSONDecodeError:
                 print(f"Ignoring incomplete result line {line_number} in {path}", flush=True)
                 continue
-            if "task_index" in record:
+            # Infrastructure failures must not become benchmark failures. Keep
+            # their diagnostic lines, but leave the task pending on resume.
+            if "task_index" in record and "error" not in record:
                 completed[int(record["task_index"])] = record
     return completed
 
@@ -162,7 +164,10 @@ async def request_completion(
             "require_parameters": True,
         }
 
-    retryable_statuses = {408, 409, 429, 500, 502, 503, 504}
+    # OpenRouter returns 404 "No endpoints found" when a specifically locked
+    # provider is temporarily unavailable. For a validated model/provider pair
+    # this is transient routing state, not a missing resource.
+    retryable_statuses = {404, 408, 409, 429, 500, 502, 503, 504}
     last_error: Optional[Exception] = None
     for attempt in range(args.max_retries):
         try:
