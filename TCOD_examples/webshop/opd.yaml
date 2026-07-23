@@ -26,7 +26,7 @@ cluster:
   gpu_per_node: 8
 
 buffer:
-  total_steps: 150
+  total_steps: 250
   batch_size: 16
   train_batch_size: 64
   explorer_input:
@@ -105,8 +105,8 @@ synchronizer:
   sync_timeout: 3600
 
 trainer:
-  total_steps: 150
-  save_interval: 150
+  total_steps: 250
+  save_interval: 250
   grad_clip: 1.0
   use_dynamic_bsz: true
   max_token_len_per_gpu: 16384

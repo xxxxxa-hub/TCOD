@@ -139,7 +139,7 @@ class OnPolicyDistillVerlAgentAlfworldWorkflow(Workflow):
                 f"'{s}'" for s in admissible_commands if s != "help"
             )
 
-            if len(history) < HISTORY_LENGTH:
+            if not history:
                 user_content = ALFWORLD_TEMPLATE_NO_HIS.format(
                     current_observation=format_obs,
                     admissible_actions=reformatted_admissible,
@@ -190,12 +190,11 @@ class OnPolicyDistillVerlAgentAlfworldWorkflow(Workflow):
             self._final_reward = 0.0  # failure: exhausted max steps
 
         # Step 2 & 3: Teacher logprobs and fill experience (mirror OnPolicyDistillWorkflow.run_async)
-        # response.tokens is the full sequence for this turn: [prefix | response], where
-        # prefix = system + obs_1 + resp_1 + ... + obs_t (same input as student had).
+        # response.tokens is the self-contained prompt and response for this turn.
         per_turn_kl_sums: List[float] = []
         for i, response in enumerate(turn_responses):
             teacher_logprobs = await self.teacher_model.logprobs_async(
-                tokens=response.tokens.tolist(),  # full input = prefix + student's response
+                tokens=response.tokens.tolist(),
                 temperature=self.temperature,
             )
 

@@ -136,7 +136,7 @@ class TCOD_f2b_webshop_workflow(Workflow):
             formatted_observation = format_observation(observation)
             formatted_actions = _format_available_actions(available_actions)
 
-            if len(history) < HISTORY_LENGTH:
+            if not history:
                 user_content = WEBSHOP_TEMPLATE_NO_HIS.format(
                     task_description=task_description,
                     current_observation=formatted_observation,

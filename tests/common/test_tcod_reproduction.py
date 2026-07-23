@@ -30,6 +30,8 @@ def test_each_turn_uses_a_self_contained_prompt():
         assert "memory = memory +" not in source, path
         assert 'memory.append({"role": "assistant"' not in source, path
         assert source.count("memory = self.format_messages() +") == expected_turn_loops, path
+        assert source.count("if not history:") == expected_turn_loops, path
+        assert "if len(history) < HISTORY_LENGTH:" not in source, path
         assert source.count('response.truncate_status == "prompt_truncated"') == (
             expected_turn_loops
         ), (environment, path)
@@ -105,6 +107,37 @@ def test_alfworld_builder_accepts_parent_or_dataset_root(tmp_path):
         test_item = json.loads((output_dir / "test.jsonl").read_text())
         assert train_item["game_file"] == str(train_game)
         assert test_item["game_file"] == str(test_game)
+
+
+def test_teacher_evaluator_matches_table3_protocol(tmp_path):
+    module = _load_script(CONFIG_ROOT / "alfworld/evaluate_teacher_openai.py")
+    dataset_root = tmp_path / "alfworld/json_2.1.1"
+    game = dataset_root / "valid_seen/task/trial/game.tw-pddl"
+    game.parent.mkdir(parents=True)
+    game.write_text("")
+
+    released_path = "/nas/wjq/alfworld/json_2.1.1/valid_seen/task/trial/game.tw-pddl"
+    assert module.resolve_game_path(released_path, dataset_root) == game
+    assert module.DEFAULT_MODEL == "qwen/qwen3-30b-a3b-instruct-2507"
+    assert module.PAPER_REFERENCE_SUCCESS_RATE == pytest.approx(0.3957)
+
+    source = (CONFIG_ROOT / "alfworld/evaluate_teacher_openai.py").read_text()
+    assert 'default=0.4' in source
+    assert 'default=4096' in source
+    assert 'default=1.0' in source
+    assert 'default=-1' in source
+    assert 'default=30' in source
+
+
+def test_all_paper_runs_use_250_updates():
+    for environment in ("alfworld", "scienceworld", "webshop"):
+        for filename in ("opd.yaml", "tcod_b2f.yaml", "tcod_f2b.yaml"):
+            source = (CONFIG_ROOT / environment / filename).read_text()
+            buffer_block = source.split("buffer:", 1)[1].split("\nexplorer:", 1)[0]
+            trainer_block = source.split("trainer:", 1)[1].split("\nmonitor:", 1)[0]
+            assert "\n  total_steps: 250" in buffer_block
+            assert "\n  total_steps: 250" in trainer_block
+            assert "\n  save_interval: 250" in trainer_block
 
 
 def test_webshop_builder_attaches_and_validates_expert_actions(tmp_path):

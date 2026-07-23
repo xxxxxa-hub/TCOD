@@ -195,7 +195,7 @@ class TCOD_b2f_alfworld_workflow(Workflow):
                 f"'{s}'" for s in admissible_commands if s != "help"
             )
 
-            if len(history) < HISTORY_LENGTH:
+            if not history:
                 user_content = ALFWORLD_TEMPLATE_NO_HIS.format(
                     current_observation=format_obs,
                     admissible_actions=reformatted_admissible,
@@ -315,7 +315,7 @@ class TCOD_b2f_alfworld_workflow(Workflow):
                 f"'{s}'" for s in admissible_commands if s != "help"
             )
 
-            if len(history) < HISTORY_LENGTH:
+            if not history:
                 user_content = ALFWORLD_TEMPLATE_NO_HIS.format(
                     current_observation=format_obs,
                     admissible_actions=reformatted_admissible,

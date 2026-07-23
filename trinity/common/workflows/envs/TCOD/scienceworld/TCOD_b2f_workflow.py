@@ -206,7 +206,7 @@ class TCOD_b2f_scienceworld_workflow(Workflow):
             )
             reformatted_objects = ", ".join(f"'{s}'" for s in objects)
 
-            if len(history) < HISTORY_LENGTH:
+            if not history:
                 user_content = SCIWORLD_TEMPLATE_NO_HIS.format(
                     task_description=task_description,
                     current_observation=format_obs,
@@ -286,7 +286,7 @@ class TCOD_b2f_scienceworld_workflow(Workflow):
             )
             reformatted_objects = ", ".join(f"'{s}'" for s in objects)
 
-            if len(history) < HISTORY_LENGTH:
+            if not history:
                 user_content = SCIWORLD_TEMPLATE_NO_HIS.format(
                     task_description=task_description,
                     current_observation=format_obs,

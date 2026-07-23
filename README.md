@@ -200,9 +200,13 @@ conda install -c conda-forge openjdk=17
 ./setup.sh -d all
 ```
 
-Run WebShop data preparation in a separate environment, or prevent its setup
-script from replacing TCOD's PyTorch, Transformers, NumPy, and Pydantic
-versions. Re-activate the TCOD environment before training.
+WebShop must be importable from the **same Python environment** as TCOD because
+the workflow constructs the environment in-process. Install TCOD first. Before
+installing WebShop, remove the core packages already managed by TCOD (at least
+`torch`, `transformers`, `numpy`, `pydantic`, and `spacy`) from WebShop's
+requirements, then install the remaining WebShop dependencies. Also prevent
+`setup.sh` from reinstalling those packages while retaining its data-download
+and index-building steps. This matches the maintainer guidance in issue #7.
 
 **Step 4: Process data**
 
