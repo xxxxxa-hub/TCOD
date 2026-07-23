@@ -2,6 +2,7 @@
 We use this script to create the huggingface format dataset files for the sciworld dataset.
 NOTE: You need to install the ScienceWorld dataset first: https://github.com/allenai/ScienceWorld
 """
+import argparse
 import json
 import os
 import random
@@ -58,7 +59,7 @@ def create_dataset_files(output_dir, train_task_names, test_task_names, jar_path
                 "jar_path": jar_path,
             }
             task_desc = json.dumps(task_config)
-            train_data.append({"task_desc": task_desc, "targe": ""})
+            train_data.append({"task_desc": task_desc, "target": ""})
 
     random.shuffle(train_data)
 
@@ -71,7 +72,7 @@ def create_dataset_files(output_dir, train_task_names, test_task_names, jar_path
                 "jar_path": jar_path,
             }
             task_desc = json.dumps(task_config)
-            test_data.append({"task_desc": task_desc, "targe": ""})
+            test_data.append({"task_desc": task_desc, "target": ""})
 
     random.shuffle(test_data)
 
@@ -99,16 +100,21 @@ def create_dataset_files(output_dir, train_task_names, test_task_names, jar_path
 
 
 if __name__ == "__main__":
-    # NOTE: Mannually set the jar path here.
-    jar_path = "/your/path/ScienceWorld/scienceworld/scienceworld.jar"
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--jar-path", required=True)
+    parser.add_argument("--output-dir", default=None)
+    parser.add_argument("--percentage", type=float, default=0.5)
+    args = parser.parse_args()
+
+    jar_path = os.path.abspath(os.path.expanduser(args.jar_path))
     # Check if the jar file exists, raise an error if it doesn't exist.
     if not os.path.exists(jar_path):
         raise FileNotFoundError(
-            f"JAR file not found at {jar_path}, please set the jar path mannually."
+            f"JAR file not found at {jar_path}. Pass the ScienceWorld jar with --jar-path."
         )
 
     current_file_dir = os.path.dirname(os.path.abspath(__file__))
-    output_dir = f"{current_file_dir}/sciworld_data"
+    output_dir = args.output_dir or f"{current_file_dir}/sciworld_data"
     train_task_names = [
         "boil",
         "melt",
@@ -128,5 +134,11 @@ if __name__ == "__main__":
         "inclined-plane-friction-named-surfaces",
         "mendelian-genetics-known-plant",
     ]
-    test_task_names = list(task_variations.keys() - set(train_task_names))
-    create_dataset_files(output_dir, train_task_names, test_task_names, jar_path, percentage=0.5)
+    test_task_names = sorted(task_variations.keys() - set(train_task_names))
+    create_dataset_files(
+        output_dir,
+        train_task_names,
+        test_task_names,
+        jar_path,
+        percentage=args.percentage,
+    )

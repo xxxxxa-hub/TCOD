@@ -120,7 +120,6 @@ class TCOD_f2b_alfworld_workflow(Workflow):
 
         task_description = _extract_task(observation)
         history: List[str] = []
-        memory = self.format_messages()
         turn_responses: List[Experience] = []
 
         kwargs = {**self.rollout_args, "n": 1}
@@ -164,13 +163,15 @@ class TCOD_f2b_alfworld_workflow(Workflow):
                     admissible_actions=reformatted_admissible,
                 )
 
-            memory = memory + [{"role": "user", "content": user_content}]
+            memory = self.format_messages() + [{"role": "user", "content": user_content}]
 
             responses = await self.model.chat_async(memory, **kwargs)
             response = responses[0]
+            if response.truncate_status == "prompt_truncated":
+                self._env_rounds = r
+                self._final_reward = 0.0
+                break
             response_text = response.response_text or ""
-            memory.append({"role": "assistant", "content": response_text})
-
             if response.logprobs is None:
                 raise RuntimeError(
                     "TCOD_f2b_alfworld_workflow requires student model to return logprobs. "

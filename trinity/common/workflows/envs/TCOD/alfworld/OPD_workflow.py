@@ -124,7 +124,6 @@ class OnPolicyDistillVerlAgentAlfworldWorkflow(Workflow):
 
         task_description = _extract_task(observation)
         history: List[str] = []
-        memory = self.format_messages()
         turn_responses: List[Experience] = []
 
         kwargs = {**self.rollout_args, "n": 1}
@@ -161,14 +160,16 @@ class OnPolicyDistillVerlAgentAlfworldWorkflow(Workflow):
                     admissible_actions=reformatted_admissible,
                 )
 
-            memory = memory + [{"role": "user", "content": user_content}]
+            memory = self.format_messages() + [{"role": "user", "content": user_content}]
 
             # Step 1: Student samples this turn (same pattern as OnPolicyDistillWorkflow)
             responses = await self.model.chat_async(memory, **kwargs)
             response = responses[0]
+            if response.truncate_status == "prompt_truncated":
+                self._env_rounds = r
+                self._final_reward = 0.0
+                break
             response_text = response.response_text or ""
-            memory.append({"role": "assistant", "content": response_text})
-
             if response.logprobs is None:
                 raise RuntimeError(
                     "OnPolicyDistillAlfworldWorkflow requires student model to return logprobs. "

@@ -12,13 +12,15 @@ random.seed(42)
 
 
 def create_dataset_files(game_data_path, output_dir, train_size=None, test_size=None):
+    game_data_path = os.path.abspath(os.path.expanduser(game_data_path))
+    if os.path.basename(game_data_path) == "json_2.1.1":
+        dataset_root = game_data_path
+    else:
+        dataset_root = os.path.join(game_data_path, "json_2.1.1")
+
     # get all matched game files from train and valid_seen directories
-    train_game_files = glob.glob(
-        os.path.expanduser(f"{game_data_path}/json_2.1.1/train/*/*/game.tw-pddl")
-    )
-    test_game_files = glob.glob(
-        os.path.expanduser(f"{game_data_path}/json_2.1.1/valid_seen/*/*/game.tw-pddl")
-    )
+    train_game_files = glob.glob(f"{dataset_root}/train/*/*/game.tw-pddl")
+    test_game_files = glob.glob(f"{dataset_root}/valid_seen/*/*/game.tw-pddl")
 
     # get absolute path
     train_game_files = [os.path.abspath(file) for file in train_game_files]
@@ -28,6 +30,11 @@ def create_dataset_files(game_data_path, output_dir, train_size=None, test_size=
 
     print(f"Total train game files found: {len(train_game_files)}")
     print(f"Total test game files found: {len(test_game_files)}")
+    if not train_game_files or not test_game_files:
+        raise FileNotFoundError(
+            f"Could not find ALFWorld train and valid_seen games under {dataset_root}. "
+            "Pass either the directory containing json_2.1.1 or json_2.1.1 itself."
+        )
 
     # if size is None, use all files
     if train_size is None:

@@ -17,7 +17,7 @@ algorithm:
 
 model:
   # Student model
-  model_path: Qwen/Qwen2.5-3B-Instruct
+  model_path: ${oc.env:TCOD_STUDENT_MODEL,Qwen/Qwen3-1.7B}
   max_prompt_tokens: 10240
   max_response_tokens: 512
 
@@ -72,6 +72,7 @@ explorer:
   runner_per_model: 8
   max_timeout: 3600
   rollout_model:
+    enable_thinking: false
     engine_num: 2
     tensor_parallel_size: 2
     enable_prefix_caching: false
@@ -82,7 +83,8 @@ explorer:
     enable_chunked_prefill: true
   auxiliary_models:
     # Teacher model
-    - model_path: /path/to/teacher
+    - model_path: ${oc.env:TCOD_TEACHER_MODEL,/path/to/teacher}
+      enable_thinking: false
       engine_num: 1
       tensor_parallel_size: 2
       enable_prefix_caching: false
@@ -109,6 +111,11 @@ trainer:
   use_dynamic_bsz: true
   max_token_len_per_gpu: 16384
   ulysses_sequence_parallel_size: 2
+  trainer_config:
+    actor_rollout_ref:
+      actor:
+        fsdp_config:
+          model_dtype: fp32
 
 monitor:
   monitor_type: wandb

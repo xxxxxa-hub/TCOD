@@ -12,15 +12,12 @@ algorithm:
   repeat_times: 1
   advantage_fn_args:
     kl_coef: 1.0
-  # policy_loss_fn_args:
-  # 原来是token-mean
-  loss_agg_mode: "seq-mean-token-mean"  # Sequence 级别聚合, 防止length collapse
   optimizer:
     lr: 1e-6
 
 model:
   # Student model
-  model_path: Qwen/Qwen2.5-1.5B-Instruct
+  model_path: ${oc.env:TCOD_STUDENT_MODEL,Qwen/Qwen2.5-3B-Instruct}
   max_prompt_tokens: 10240
   max_response_tokens: 512
 
@@ -123,7 +120,7 @@ explorer:
   rollout_model:
     engine_num: 2
     tensor_parallel_size: 2
-    # enable_thinking: false
+    enable_thinking: false
     enable_prefix_caching: false
     enforce_eager: true
     dtype: bfloat16
@@ -132,9 +129,9 @@ explorer:
     enable_chunked_prefill: true
   auxiliary_models:
     # Teacher model
-    - model_path: /path/to/teacher
+    - model_path: ${oc.env:TCOD_TEACHER_MODEL,/path/to/teacher}
       engine_num: 1
-      # enable_thinking: false
+      enable_thinking: false
       tensor_parallel_size: 2
       enable_prefix_caching: false
       enforce_eager: true
@@ -161,6 +158,11 @@ trainer:
   use_dynamic_bsz: true
   max_token_len_per_gpu: 16384
   ulysses_sequence_parallel_size: 2
+  trainer_config:
+    actor_rollout_ref:
+      actor:
+        fsdp_config:
+          model_dtype: fp32
 
 monitor:
   monitor_type: wandb

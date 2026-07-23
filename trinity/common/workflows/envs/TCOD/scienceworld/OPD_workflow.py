@@ -92,7 +92,6 @@ class OnPolicyDistillVerlAgentScienceworldWorkflow(Workflow):
         self._final_reward = 0.0
 
         history: List[str] = []
-        memory = self.format_messages()
         turn_responses: List[Experience] = []
         best_score = info.get("score", 0)
 
@@ -128,13 +127,15 @@ class OnPolicyDistillVerlAgentScienceworldWorkflow(Workflow):
                     objects=reformatted_objects,
                 )
 
-            memory = memory + [{"role": "user", "content": user_content}]
+            memory = self.format_messages() + [{"role": "user", "content": user_content}]
 
             responses = await self.model.chat_async(memory, **kwargs)
             response = responses[0]
+            if response.truncate_status == "prompt_truncated":
+                self._env_rounds = r
+                self._final_reward = 0.0
+                break
             response_text = response.response_text or ""
-            memory.append({"role": "assistant", "content": response_text})
-
             if response.logprobs is None:
                 raise RuntimeError(
                     "OnPolicyDistillScienceworldWorkflow requires student model to return "

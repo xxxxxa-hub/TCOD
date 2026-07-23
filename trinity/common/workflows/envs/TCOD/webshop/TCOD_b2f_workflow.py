@@ -121,6 +121,11 @@ class TCOD_b2f_webshop_workflow(Workflow):
 
         session_id = int(self.task_desc)
         predefined_actions = self.raw_task.get("actions", None)
+        if not predefined_actions:
+            raise ValueError(
+                "TCOD-B2F WebShop training requires a non-empty 'actions' list for "
+                "each task. Generate successful expert trajectories before launching B2F."
+            )
 
         if self.checkpoint_strategy == "linear":
             effective_checkpoint_step = self._linear_checkpoint_step(predefined_actions)
@@ -175,7 +180,6 @@ class TCOD_b2f_webshop_workflow(Workflow):
 
         task_description = _extract_task_description(observation)
         history: List[str] = []
-        memory = self.format_messages()
         turn_responses: List[Experience] = []
 
         kwargs = {**self.rollout_args, "n": 1}
@@ -205,13 +209,15 @@ class TCOD_b2f_webshop_workflow(Workflow):
                     available_actions=formatted_actions,
                 )
 
-            memory = memory + [{"role": "user", "content": user_content}]
+            memory = self.format_messages() + [{"role": "user", "content": user_content}]
 
             responses = await self.model.chat_async(memory, **kwargs)
             response = responses[0]
+            if response.truncate_status == "prompt_truncated":
+                self._env_rounds = r
+                self._final_reward = 0.0
+                break
             response_text = response.response_text or ""
-            memory.append({"role": "assistant", "content": response_text})
-
             if response.logprobs is None:
                 raise RuntimeError(
                     "TCOD_b2f_webshop_workflow requires student model to return logprobs. "
@@ -282,6 +288,12 @@ class TCOD_b2f_webshop_workflow(Workflow):
             last_response.metrics["expected_teacher_env_rounds"] = total_expert_actions
             last_response.metrics["if_teacher"] = 0
             last_response.metrics["env_rounds"] = self._env_rounds
+            last_response.metrics["env_terminal"] = 1.0 if self._env_done else 0.0
+            last_response.metrics["env_success"] = (
+                1.0 if self._env_done and self._final_reward >= 0.999 else 0.0
+            )
+            last_response.metrics["env_score"] = self._final_reward
+            # Kept for compatibility: historically env_done meant terminal, not success.
             last_response.metrics["env_done"] = 1.0 if self._env_done else 0.0
             last_response.metrics["kl_divergence"] = trajectory_kl_divergence
             last_response.metrics["session_id"] = float(session_id)
@@ -301,7 +313,6 @@ class TCOD_b2f_webshop_workflow(Workflow):
         self._env_rounds = start_step
         self._final_reward = 0.0
 
-        memory = self.format_messages()
         turn_responses: List[Experience] = []
 
         kwargs = {**self.rollout_args, "n": 1}
@@ -331,13 +342,15 @@ class TCOD_b2f_webshop_workflow(Workflow):
                     available_actions=formatted_actions,
                 )
 
-            memory = memory + [{"role": "user", "content": user_content}]
+            memory = self.format_messages() + [{"role": "user", "content": user_content}]
 
             responses = await self.model.chat_async(memory, **kwargs)
             response = responses[0]
+            if response.truncate_status == "prompt_truncated":
+                self._env_rounds = r
+                self._final_reward = 0.0
+                break
             response_text = response.response_text or ""
-            memory.append({"role": "assistant", "content": response_text})
-
             if response.logprobs is None:
                 raise RuntimeError(
                     "TCOD_b2f_webshop_workflow requires student model to return logprobs. "
@@ -405,6 +418,12 @@ class TCOD_b2f_webshop_workflow(Workflow):
             last_response.metrics["if_teacher"] = 1 if start_step > 0 else 0
             last_response.metrics["expected_teacher_env_rounds"] = expert_actions_remaining
             last_response.metrics["env_rounds"] = self._env_rounds
+            last_response.metrics["env_terminal"] = 1.0 if self._env_done else 0.0
+            last_response.metrics["env_success"] = (
+                1.0 if self._env_done and self._final_reward >= 0.999 else 0.0
+            )
+            last_response.metrics["env_score"] = self._final_reward
+            # Kept for compatibility: historically env_done meant terminal, not success.
             last_response.metrics["env_done"] = 1.0 if self._env_done else 0.0
             last_response.metrics["kl_divergence"] = trajectory_kl_divergence
             last_response.metrics["session_id"] = float(session_id)

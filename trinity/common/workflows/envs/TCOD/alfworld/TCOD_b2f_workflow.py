@@ -130,9 +130,16 @@ class TCOD_b2f_alfworld_workflow(Workflow):
 
         game_file_path = self.task_desc
         predefined_actions = self.raw_task.get("actions", None)
+        if not predefined_actions:
+            raise ValueError(
+                "TCOD-B2F ALFWorld training requires a non-empty 'actions' list for "
+                "each task. Use train_expert.jsonl rather than the plain train split."
+            )
 
         if self.checkpoint_strategy == "linear":
             effective_checkpoint_step = self._linear_checkpoint_step(predefined_actions)
+        else:
+            effective_checkpoint_step = 0
 
         if effective_checkpoint_step is not None and effective_checkpoint_step > 0 and predefined_actions is not None:
             (
@@ -173,7 +180,6 @@ class TCOD_b2f_alfworld_workflow(Workflow):
 
         task_description = _extract_task(observation)
         history: List[str] = []
-        memory = self.format_messages()
         turn_responses: List[Experience] = []
 
         kwargs = {**self.rollout_args, "n": 1}
@@ -210,13 +216,15 @@ class TCOD_b2f_alfworld_workflow(Workflow):
                     admissible_actions=reformatted_admissible,
                 )
 
-            memory = memory + [{"role": "user", "content": user_content}]
+            memory = self.format_messages() + [{"role": "user", "content": user_content}]
 
             responses = await self.model.chat_async(memory, **kwargs)
             response = responses[0]
+            if response.truncate_status == "prompt_truncated":
+                self._env_rounds = r
+                self._final_reward = 0.0
+                break
             response_text = response.response_text or ""
-            memory.append({"role": "assistant", "content": response_text})
-
             if response.logprobs is None:
                 raise RuntimeError(
                     "OnPolicyDistillAlfworldWorkflow requires student model to return logprobs. "
@@ -292,7 +300,6 @@ class TCOD_b2f_alfworld_workflow(Workflow):
         self._env_done = False
         self._env_rounds = start_step
 
-        memory = self.format_messages()
         turn_responses: List[Experience] = []
 
         kwargs = {**self.rollout_args, "n": 1}
@@ -329,13 +336,15 @@ class TCOD_b2f_alfworld_workflow(Workflow):
                     admissible_actions=reformatted_admissible,
                 )
 
-            memory = memory + [{"role": "user", "content": user_content}]
+            memory = self.format_messages() + [{"role": "user", "content": user_content}]
 
             responses = await self.model.chat_async(memory, **kwargs)
             response = responses[0]
+            if response.truncate_status == "prompt_truncated":
+                self._env_rounds = r
+                self._final_reward = 0.0
+                break
             response_text = response.response_text or ""
-            memory.append({"role": "assistant", "content": response_text})
-
             if response.logprobs is None:
                 raise RuntimeError(
                     "OnPolicyDistillAlfworldWorkflow requires student model to return logprobs. "

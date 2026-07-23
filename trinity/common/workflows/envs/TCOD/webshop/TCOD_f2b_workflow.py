@@ -119,7 +119,6 @@ class TCOD_f2b_webshop_workflow(Workflow):
 
         task_description = _extract_task_description(observation)
         history: List[str] = []
-        memory = self.format_messages()
         turn_responses: List[Experience] = []
 
         kwargs = {**self.rollout_args, "n": 1}
@@ -155,13 +154,15 @@ class TCOD_f2b_webshop_workflow(Workflow):
                     available_actions=formatted_actions,
                 )
 
-            memory = memory + [{"role": "user", "content": user_content}]
+            memory = self.format_messages() + [{"role": "user", "content": user_content}]
 
             responses = await self.model.chat_async(memory, **kwargs)
             response = responses[0]
+            if response.truncate_status == "prompt_truncated":
+                self._env_rounds = r
+                self._final_reward = 0.0
+                break
             response_text = response.response_text or ""
-            memory.append({"role": "assistant", "content": response_text})
-
             if response.logprobs is None:
                 raise RuntimeError(
                     "TCOD_f2b_webshop_workflow requires student model to return logprobs. "
@@ -241,6 +242,12 @@ class TCOD_f2b_webshop_workflow(Workflow):
                 else 1 if expected_teacher_env_rounds > 0 and not self._env_done else 0
             )
             last_response.metrics["env_rounds"] = self._env_rounds
+            last_response.metrics["env_terminal"] = 1.0 if self._env_done else 0.0
+            last_response.metrics["env_success"] = (
+                1.0 if self._env_done and self._final_reward >= 0.999 else 0.0
+            )
+            last_response.metrics["env_score"] = self._final_reward
+            # Kept for compatibility: historically env_done meant terminal, not success.
             last_response.metrics["env_done"] = 1.0 if self._env_done else 0.0
             last_response.metrics["kl_divergence"] = trajectory_kl_divergence
             last_response.metrics["session_id"] = float(session_id)

@@ -13,7 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 import re
+import sys
 from typing import List, Optional
 
 
@@ -150,6 +152,10 @@ def _format_available_actions(available_actions: dict) -> str:
 
 
 def _create_webshop_env():
+    webshop_path = os.environ.get("WEBSHOP_PATH")
+    if webshop_path and webshop_path not in sys.path:
+        sys.path.insert(0, webshop_path)
+
     try:
         import gym  # type: ignore[import-not-found]
         from web_agent_site.envs import WebAgentTextEnv  # type: ignore[import-not-found]  # noqa: F401

@@ -11,6 +11,8 @@ Do not talk to the user. Solve the task by interacting with the environment.
 """
 
 SCIWORLD_TEMPLATE_NO_HIS = """
+You are an expert agent operating in the ScienceWorld text environment.
+
 Your ScienceWorld task is: {task_description}
 Your current observation is: {current_observation}
 Available action commands: [{action_templates}]
@@ -22,6 +24,8 @@ Once you've finished your reasoning, you should choose a valid action for the cu
 """
 
 SCIWORLD_TEMPLATE = """
+You are an expert agent operating in the ScienceWorld text environment.
+
 Your ScienceWorld task is: {task_description}
 Prior to this step, you have already taken {step_count} step(s). Below are the most recent {history_length} observations and the corresponding actions you took: {action_history}
 You are now at step {current_step} and your current observation is: {current_observation}

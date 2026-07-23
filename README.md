@@ -116,7 +116,9 @@ If you do not use GPU/flash-attn, adjust installation based on your runtime envi
 
 ## Environment Setup
 
-All example YAMLs use placeholder paths. You must update them first. At minimum, check these fields in the selected config:
+All example YAMLs use placeholder data paths. Set the model pair with
+`TCOD_STUDENT_MODEL` and `TCOD_TEACHER_MODEL`, then check these fields in the
+selected config:
 
 - `model.model_path` (student model)
 - `explorer.auxiliary_models[0].model_path` (teacher model)
@@ -143,25 +145,30 @@ alfworld-download
 alfworld-download --data-dir ./alf-data
 ```
 
-**Step 3: Configure data path**
-
-Edit `TCOD_examples/alfworld/get_alfworld_data.py`:
-
-```python
-# Modify to your actual data path
-alfworld_data_root = "/your/local/path/alfworld/json_2.1.1"
-```
-
-> **Note**: Keep `json_2.1.1` at the end of the path.
-
-**Step 4: Process data**
+**Step 3: Process data**
 
 ```bash
-cd TCOD_examples/alfworld
-python get_alfworld_data.py
+python TCOD_examples/alfworld/get_alfworld_data.py \
+  --game_data_path ~/.cache/alfworld \
+  --local_dir TCOD_examples/alfworld/alfworld_data_generated
 ```
 
-Processed data will be saved to `TCOD_examples/alfworld/alfworld_data/`.
+`--game_data_path` accepts either the directory containing `json_2.1.1` or the
+`json_2.1.1` directory itself. This generator creates plain `train.jsonl` and
+seen-validation `test.jsonl`; it does not reconstruct the paper's expert,
+hard, or unseen splits.
+
+For the bundled paper splits, rewrite their original absolute paths first:
+
+```bash
+python TCOD_examples/alfworld/alfworld_data/fix_game_paths.py \
+  --new-root ~/.cache/alfworld \
+  --dry-run
+python TCOD_examples/alfworld/alfworld_data/fix_game_paths.py \
+  --new-root ~/.cache/alfworld
+```
+
+`train_expert.jsonl` contains the expert `actions` required by TCOD-b2f.
 
 ---
 
@@ -183,7 +190,7 @@ cd webshop
 conda install -c conda-forge openjdk=17
 ```
 
-**Step 3: Run setup script**
+**Step 3: Prepare WebShop data**
 
 ```bash
 # Small dataset (recommended for testing)
@@ -193,30 +200,33 @@ conda install -c conda-forge openjdk=17
 ./setup.sh -d all
 ```
 
-Note that some Python dependencies may conflict — install them individually if needed.
+Run WebShop data preparation in a separate environment, or prevent its setup
+script from replacing TCOD's PyTorch, Transformers, NumPy, and Pydantic
+versions. Re-activate the TCOD environment before training.
 
 **Step 4: Process data**
 
 ```bash
-cd TCOD_examples/webshop
-python get_webshop_data.py
+python TCOD_examples/webshop/get_webshop_data.py \
+  --output-dir TCOD_examples/webshop/webshop_data
 ```
+
+For TCOD-b2f, pass a successful expert trajectory for every training task:
+
+```bash
+python TCOD_examples/webshop/get_webshop_data.py \
+  --output-dir TCOD_examples/webshop/webshop_b2f_data \
+  --expert-trajectories /path/to/successful_teacher_trajectories.jsonl
+```
+
+Each trajectory line must have the form
+`{"task_id": 0, "actions": ["search[...]", "click[...]"]}`. Missing action
+sequences are rejected rather than silently turning B2F into OPD.
 
 **Step 5: Configure WebShop path**
 
-Option A: Set environment variable
-
 ```bash
 export WEBSHOP_PATH=/path/to/webshop
-```
-
-Option B: Modify workflow files directly
-
-Edit path in all WebShop workflow files (`trinity/common/workflows/envs/TCOD/webshop/*.py`):
-
-```python
-# Find this line and update the path
-sys.path.append("/your/path/to/webshop")
 ```
 
 ---
@@ -231,20 +241,12 @@ cd ScienceWorld
 pip install .
 ```
 
-**Step 2: Configure jar path**
-
-Edit `TCOD_examples/scienceworld/get_sciworld_data.py`:
-
-```python
-# Set the jar path to your ScienceWorld directory
-jar_path = "/your/path/ScienceWorld/scienceworld/scienceworld.jar"
-```
-
-**Step 3: Process data**
+**Step 2: Process data**
 
 ```bash
-cd TCOD_examples/scienceworld
-python get_sciworld_data.py
+python TCOD_examples/scienceworld/get_sciworld_data.py \
+  --jar-path /path/to/ScienceWorld/scienceworld/scienceworld.jar \
+  --output-dir TCOD_examples/scienceworld/sciworld_data
 ```
 
 ---
@@ -260,6 +262,9 @@ ray start --head
 ### 2) Run one experiment
 
 ```bash
+export TCOD_STUDENT_MODEL=Qwen/Qwen2.5-3B-Instruct
+export TCOD_TEACHER_MODEL=/path/to/teacher
+
 # ALFWorld - OPD
 trinity run --config TCOD_examples/alfworld/opd.yaml
 
@@ -307,7 +312,11 @@ Each YAML selects workflow by `buffer.explorer_input.default_workflow_type`:
 
 - `algorithm.advantage_fn` should stay `multi_turn_opd` for these workflows.
 - `rollout_args.logprobs` must be enabled (e.g., `0`) for distillation gap computation.
+- Every turn is a self-contained prompt containing only the current state and the two most recent environment steps; prior chat messages are not accumulated.
 - TCOD configs currently use `workflow_args.checkpoint_strategy: linear`.
+- WebShop reports `env_terminal`, `env_success`, and `env_score`. The legacy `env_done` metric is retained and means terminal, not successful.
+- The enabled evaluation blocks sample 10 tasks as a smoke test. Use the complete split for reported benchmark numbers.
+- See `TCOD_examples/PAPER_REPRODUCTION.md` before comparing methods.
 - Typical knobs you may tune:
   - `buffer.total_steps`
   - `trainer.total_steps`
