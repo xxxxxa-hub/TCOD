@@ -29,7 +29,6 @@ exec "${PYTHON_BIN}" "${SCRIPT_DIR}/evaluate_teacher_openai.py" \
   --top-p 1.0 \
   --top-k -1 \
   --min-p 0.0 \
-  --seed 42 \
   --max-env-steps 30 \
   --concurrency "${CONCURRENCY:-8}" \
   --resume \

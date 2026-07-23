@@ -127,6 +127,8 @@ def test_teacher_evaluator_matches_table3_protocol(tmp_path):
     assert 'default=1.0' in source
     assert 'default=-1' in source
     assert 'default=30' in source
+    assert 'default=None' in source
+    assert 'if args.seed is not None:' in source
 
 
 def test_all_paper_runs_use_250_updates():

@@ -140,8 +140,14 @@ async def request_completion(
         "temperature": args.temperature,
         "max_tokens": args.max_tokens,
         "top_p": args.top_p,
-        "seed": args.seed,
     }
+    # Trinity's `rollout_model.seed` seeds the long-lived vLLM engine once; it
+    # is not passed in each turn's rollout_args. A stateless remote API cannot
+    # reproduce that RNG stream, and sending 42 on every request would instead
+    # reset sampling every turn. Keep per-request seeding as an explicit
+    # diagnostic option only.
+    if args.seed is not None:
+        payload["seed"] = args.seed
     # OpenRouter's WandB route does not declare top_k/min_p support. The paper
     # values (-1 and 0) are neutral, so omitting them preserves the requested
     # distribution while still allowing strict provider-parameter validation.
@@ -414,7 +420,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--top-p", type=float, default=1.0)
     parser.add_argument("--top-k", type=int, default=-1)
     parser.add_argument("--min-p", type=float, default=0.0)
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Optional per-request seed; omit for the paper-comparable remote run",
+    )
     parser.add_argument("--max-env-steps", type=int, default=30)
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument("--limit", type=int)

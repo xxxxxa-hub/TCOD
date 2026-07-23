@@ -45,6 +45,9 @@ launching OPD.
   but omits them from the request because the provider does not declare those
   optional fields; its unfiltered defaults are equivalent. The 512-token
   training-rollout cap is intentionally distinct.
+- The paper's `seed=42` initializes one long-lived local vLLM engine. It is not
+  a per-turn sampling argument. The stateless OpenRouter evaluator therefore
+  omits `seed` rather than incorrectly resetting the RNG to 42 at every turn.
 - The actor is initialized in FP32. vLLM rollout and teacher inference remain BF16.
 - All methods use the same default token-mean loss aggregation.
 - Each action is generated from one self-contained user message. It embeds the
