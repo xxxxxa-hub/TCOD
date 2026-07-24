@@ -45,6 +45,10 @@ launching OPD.
   but omits them from the request because the provider does not declare those
   optional fields; its unfiltered defaults are equivalent. The 512-token
   training-rollout cap is intentionally distinct.
+- A local vLLM server loads Qwen's generation config (`top_k=20`, `top_p=0.8`)
+  unless the client overrides it. The local launcher uses
+  `--send-neutral-sampling-parameters` to explicitly send the paper's
+  `top_k=-1`, `top_p=1.0`, and `min_p=0` values.
 - The paper's `seed=42` initializes one long-lived local vLLM engine. It is not
   a per-turn sampling argument. The stateless OpenRouter evaluator therefore
   omits `seed` rather than incorrectly resetting the RNG to 42 at every turn.

@@ -153,9 +153,9 @@ async def request_completion(
     # OpenRouter's WandB route does not declare top_k/min_p support. The paper
     # values (-1 and 0) are neutral, so omitting them preserves the requested
     # distribution while still allowing strict provider-parameter validation.
-    if args.top_k != -1:
+    if args.send_neutral_sampling_parameters or args.top_k != -1:
         payload["top_k"] = args.top_k
-    if args.min_p != 0.0:
+    if args.send_neutral_sampling_parameters or args.min_p != 0.0:
         payload["min_p"] = args.min_p
     if args.provider:
         payload["provider"] = {
@@ -229,6 +229,7 @@ async def evaluate_episode(
         "top_k": args.top_k,
         "min_p": args.min_p,
         "seed": args.seed,
+        "neutral_sampling_parameters_sent": args.send_neutral_sampling_parameters,
         "max_env_steps": args.max_env_steps,
         "history_length": ALF_UTILS.HISTORY_LENGTH,
         "success": False,
@@ -394,6 +395,7 @@ async def run(args: argparse.Namespace) -> Dict[str, Any]:
             "top_k": args.top_k,
             "min_p": args.min_p,
             "seed": args.seed,
+            "neutral_sampling_parameters_sent": args.send_neutral_sampling_parameters,
             "max_env_steps": args.max_env_steps,
             "history_length": ALF_UTILS.HISTORY_LENGTH,
             "concurrency": args.concurrency,
@@ -425,6 +427,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--top-p", type=float, default=1.0)
     parser.add_argument("--top-k", type=int, default=-1)
     parser.add_argument("--min-p", type=float, default=0.0)
+    parser.add_argument(
+        "--send-neutral-sampling-parameters",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Send top_k=-1/min_p=0 explicitly (required for local vLLM)",
+    )
     parser.add_argument(
         "--seed",
         type=int,

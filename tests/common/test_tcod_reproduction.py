@@ -129,6 +129,7 @@ def test_teacher_evaluator_matches_table3_protocol(tmp_path):
     assert 'default=30' in source
     assert 'default=None' in source
     assert 'if args.seed is not None:' in source
+    assert 'args.send_neutral_sampling_parameters or args.top_k != -1' in source
 
     output = tmp_path / "results.jsonl"
     output.write_text(
@@ -140,6 +141,13 @@ def test_teacher_evaluator_matches_table3_protocol(tmp_path):
     assert module.load_completed(output) == {
         1: {"task_index": 1, "success": True}
     }
+
+    local_launcher = (
+        CONFIG_ROOT / "alfworld/run_qwen3_30b_teacher_eval_local.sh"
+    ).read_text()
+    assert "--provider \"\"" in local_launcher
+    assert "--send-neutral-sampling-parameters" in local_launcher
+    assert "--max-tokens 4096" in local_launcher
 
 
 def test_all_paper_runs_use_250_updates():
